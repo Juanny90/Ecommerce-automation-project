@@ -1,64 +1,40 @@
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+
 from pages.base_page import BasePage
 
+
 class CartPage(BasePage):
+    PATH = "index.php?rt=checkout/cart"
+    PRODUCT_NAMES = (By.CSS_SELECTOR, ".product-list td.align_left a[href*='product_id']")
+    QUANTITY = (By.CSS_SELECTOR, ".product-list input[name^='quantity']")
+    UPDATE_BUTTON = (By.ID, "cart_update")
+    REMOVE_BUTTON = (By.CSS_SELECTOR, ".product-list a[href*='remove=']")
+    CHECKOUT_BUTTON = (By.ID, "cart_checkout1")
+    CONTENT = (By.CSS_SELECTOR, ".contentpanel")
+    EMPTY_MESSAGE = "Your shopping cart is empty!"
 
-    ROWS = (By.CSS_SELECTOR, ".cart-info tbody tr")
-    QUANTITY_INPUTS = (By.CSS_SELECTOR, ".cart-info tbody tr input[type='text']")
-    REMOVE_BUTTONS = (By.CSS_SELECTOR, ".remove")
-    CHECKOUT = (By.ID, "cart_checkout2")
+    def product_names(self):
+        links = self.wait.until(EC.visibility_of_all_elements_located(self.PRODUCT_NAMES))
+        return [link.text for link in links]
 
-    def open_cart(self):
-        self.driver.get("https://automationteststore.com/index.php?rt=checkout/cart")
+    def quantity(self):
+        return self.find(self.QUANTITY).get_attribute("value")
 
-    def get_line_items_count(self):
-        rows = self.driver.find_elements(By.CSS_SELECTOR, ".cart-info tbody tr")
+    def change_quantity(self, quantity):
+        self.type(self.QUANTITY, quantity)
+        self.click_and_wait_reload(self.UPDATE_BUTTON)
 
-        real_items = 0
+    def remove_product(self):
+        self.click_and_wait_reload(self.REMOVE_BUTTON)
 
-        for row in rows:
-            has_qty = len(row.find_elements(By.CSS_SELECTOR, "input[type='text']")) > 0
-            has_text = row.text.strip() != ""
+    def click_and_wait_reload(self, locator):
+        button = self.find(locator)
+        button.click()
+        self.wait.until(EC.staleness_of(button))
 
-            if has_qty and has_text:
-                real_items += 1
-
-        return real_items
-
-    def get_total_quantity(self):
-        inputs = self.driver.find_elements(By.CSS_SELECTOR, ".cart-info tbody tr input[type='text']")
-
-        total = 0
-
-        for i in inputs:
-            value = i.get_attribute("value")
-
-            if value and value.strip().isdigit():
-                total += int(value)
-
-        return total
-
-    def get_quantity(self, index):
-        inputs = self.find_all(self.QUANTITY_INPUTS)
-        return int(inputs[index].get_attribute("value"))
-
-    def update_quantity(self, index, qty):
-        inputs = self.find_all(self.QUANTITY_INPUTS)
-
-        if index >= len(inputs):
-            raise IndexError("Producto no existe en carrito")
-
-        field = inputs[index]
-        field.clear()
-        field.send_keys(str(qty))
-
-    def remove_item(self, index):
-        buttons = self.find_all(self.REMOVE_BUTTONS)
-
-        if index >= len(buttons):
-            raise IndexError("Producto no existe para eliminar")
-
-        buttons[index].click()
+    def is_empty(self):
+        return self.EMPTY_MESSAGE in self.find(self.CONTENT).text
 
     def checkout(self):
-        self.click(self.CHECKOUT)
+        self.click(self.CHECKOUT_BUTTON)
